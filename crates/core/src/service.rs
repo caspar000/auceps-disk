@@ -330,7 +330,7 @@ impl Service {
         if !Path::new(&root).is_dir() {
             return Err("Pick a folder or a drive".into());
         }
-        if self.job.lock().unwrap().as_ref().is_some_and(|j| j.running) {
+        if self.is_deleting() {
             return Err("Wait until the current deletion finishes".into());
         }
         let progress = Arc::new(Progress::default());
@@ -684,9 +684,13 @@ impl Service {
         })
     }
 
-    pub fn largest(&self, path: &str, limit: usize) -> Reply {
+    /// Without a path, looks through the whole scan.
+    pub fn largest(&self, path: Option<&str>, limit: usize) -> Reply {
         self.with_scan(|s| {
-            let at = s.tree.find(path).ok_or("That path isn't in the scan")?;
+            let at = match path {
+                Some(p) => s.tree.find(p).ok_or("That path isn't in the scan")?,
+                None => 0,
+            };
             // Folders that owe most of their size to one subfolder say little, so skip them.
             let mut found = Vec::new();
             s.tree.walk(at, |i| {
@@ -1018,6 +1022,10 @@ impl Service {
         {
             s.volume_used = v.used;
         }
+    }
+
+    pub fn is_deleting(&self) -> bool {
+        self.job.lock().unwrap().as_ref().is_some_and(|j| j.running)
     }
 
     fn free_space(&self) -> u64 {

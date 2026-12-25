@@ -1,0 +1,19 @@
+[package]
+name = "auceps-disk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+auceps-core = { path = "../crates/core" }
+tauri = "2"
+tauri-plugin-dialog = "2"
+serde_json.workspace = true
+drag = "2"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-quick-look-ui = { version = "0.3", features = ["QLPreviewPanel", "QLPreviewItem"] }

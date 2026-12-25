@@ -405,7 +405,7 @@ fn worker(sh: &Shared) -> Local {
             }
         };
         count += 1;
-        if count % 256 == 0
+        if count.is_multiple_of(256)
             && let Ok(mut current) = sh.progress.current.try_lock()
         {
             current.clone_from(&job.path);

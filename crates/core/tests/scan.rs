@@ -9,7 +9,7 @@ fn write(path: &Path, megabytes: usize) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     // Varied bytes, so the file system can't store them as a hole.
     let data: Vec<u8> = (0..megabytes << 20)
-        .map(|i| (i * 31 >> 3) as u8 | 1)
+        .map(|i| ((i * 31) >> 3) as u8 | 1)
         .collect();
     fs::write(path, data).unwrap();
 }

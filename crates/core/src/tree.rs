@@ -579,7 +579,7 @@ fn read_part<T: Pod>(r: &mut impl Read) -> io::Result<Vec<T>> {
     r.read_exact(&mut len)?;
     let len = u64::from_le_bytes(len) as usize;
     let size = std::mem::size_of::<T>();
-    if len % size != 0 || len > 16 << 30 {
+    if !len.is_multiple_of(size) || len > 16 << 30 {
         return Err(io::ErrorKind::InvalidData.into());
     }
     let mut out: Vec<T> = vec![T::zeroed(); len / size];

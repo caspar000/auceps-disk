@@ -1,0 +1,18 @@
+[package]
+name = "auceps-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+libc = "0.2"
+bytemuck = { version = "1", features = ["derive"] }
+plist = "1"
+blake3 = "1"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSFileManager", "NSURL", "NSString", "NSError", "NSValue", "NSDictionary", "NSArray"] }
+
+[dev-dependencies]
+tempfile = "3"

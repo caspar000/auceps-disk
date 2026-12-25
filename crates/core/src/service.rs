@@ -1392,9 +1392,14 @@ fn hidden_parts(s: &Scan) -> Vec<(&'static str, u64, &'static str)> {
     let hidden = s
         .volume_used
         .saturating_sub(s.tree.unique_bytes() + s.trashed);
+    let about_hidden = if s.tree.root == DATA_VOLUME {
+        "Used space that macOS lets no app list, such as Apple Intelligence models, the Spotlight index and snapshots, plus file system overhead."
+    } else {
+        "Space the file system itself uses, such as folder tables and snapshots."
+    };
     [
         ("macOS and other volumes", s.others_used, "The system itself, recovery files and virtual memory. They share this drive but can't be deleted."),
-        ("Hidden space", hidden, "Used space the scan couldn't see: search indexes, snapshots, protected system files and file system overhead."),
+        ("Hidden space", hidden, about_hidden),
         ("Moved to Trash", s.trashed, "Still takes up space until you empty the Trash."),
     ]
     .into_iter()

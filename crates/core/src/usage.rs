@@ -21,6 +21,9 @@ const IGNORED: &[&str] = &[
     "auceps-disk",
     "AucepsDisk",
     "backupd",
+    "mdworker_shared",
+    "mdbulkimport",
+    "QuickLookSatellite",
     "bird",
     "fileproviderd",
 ];

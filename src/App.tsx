@@ -11,7 +11,7 @@ import { ago, plural, size, tidy } from "./format";
 import { Inspector, quickLook, reveal } from "./Inspector";
 import { JobDialog } from "./JobDialog";
 import { Panels } from "./Panels";
-import { Scanning, Start } from "./Start";
+import { Access, Scanning, Start } from "./Start";
 import { SuggestionList } from "./SuggestionList";
 import { Sunburst, type View } from "./Sunburst";
 import { toast } from "./store";
@@ -34,12 +34,13 @@ function useStatus() {
       removeEventListener("focus", load);
     };
   }, [load]);
-  const scanning = !!status?.progress;
+  // Nothing announces progress or newly granted access, so look for them.
+  const every = status?.progress ? 200 : status && !status.fullDiskAccess ? 1500 : 0;
   useEffect(() => {
-    if (!scanning) return;
-    const timer = setInterval(load, 200);
+    if (!every) return;
+    const timer = setInterval(load, every);
     return () => clearInterval(timer);
-  }, [scanning, load]);
+  }, [every, load]);
   return status;
 }
 
@@ -47,6 +48,7 @@ export function App() {
   const status = useStatus();
   const [atStart, setAtStart] = useState(false);
   const [panels, setPanels] = useState(false);
+  const [skipAccess, setSkipAccess] = useState(false);
 
   useEffect(() => {
     const off = getCurrentWebview().onDragDropEvent(({ payload }) => {
@@ -61,6 +63,7 @@ export function App() {
   }, [scanning]);
 
   if (!status) return null;
+  const needsAccess = !status.fullDiskAccess && !skipAccess && !status.progress;
   const agent = (
     <button
       type="button"
@@ -73,7 +76,7 @@ export function App() {
   );
   return (
     <>
-      {status.progress || !status.scan || atStart ? (
+      {status.progress || !status.scan || atStart || needsAccess ? (
         <>
           <header className="toolbar" data-tauri-drag-region>
             <span className="spacer" data-tauri-drag-region />
@@ -81,6 +84,8 @@ export function App() {
           </header>
           {status.progress ? (
             <Scanning status={status} />
+          ) : needsAccess ? (
+            <Access onSkip={() => setSkipAccess(true)} />
           ) : (
             <Start status={status} onOpen={() => setAtStart(false)} />
           )}

@@ -135,6 +135,10 @@ pub fn handle(service: &Arc<Service>, client: &str, tool: &str, args: &Value) ->
         }
         "start_scan" => {
             let path = args["path"].as_str().unwrap_or("/");
+            // Otherwise macOS would ask the user about one folder after another.
+            if path == "/" && !crate::service::has_full_disk_access() {
+                return Err("AucepsDisk needs Full Disk Access first. Ask the user to open the app and follow its steps".into());
+            }
             service.start_scan(path)?;
             service.log_agent(client, format!("Started a scan of {path}"));
             Ok(

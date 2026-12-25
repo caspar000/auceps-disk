@@ -1,7 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import { useEffect, useState } from "react";
 import { act, type Status, useQuery, type Volume } from "./api";
 import { ago, count, percent, size, tidy } from "./format";
+import { toast } from "./store";
 import { Icon } from "./ui";
 
 export function Start({ status, onOpen }: { status: Status; onOpen: () => void }) {
@@ -11,19 +13,6 @@ export function Start({ status, onOpen }: { status: Status; onOpen: () => void }
   const start = (path: string) => act("start_scan", { path });
   return (
     <main className="start">
-      {!status.fullDiskAccess && (
-        <div className="banner">
-          <Icon name="shield" />
-          <p>
-            <strong>Give AucepsDisk Full Disk Access.</strong> Without it macOS hides folders such as Mail,
-            Safari and other apps' data, and asks about your folders one by one. Switch AucepsDisk on, then
-            reopen it.
-          </p>
-          <button type="button" onClick={() => invoke("open_privacy_settings")}>
-            Open settings
-          </button>
-        </div>
-      )}
       <h1>Drives</h1>
       <ul className="drives">
         {volumes.map((v) => {
@@ -91,6 +80,68 @@ export function Scanning({ status }: { status: Status }) {
       <p className="path">{tidy(p.current.replace(/^\/System\/Volumes\/Data(?=\/)/, ""), status.home)}</p>
       <button type="button" onClick={() => act("cancel_scan", {})}>
         Stop
+      </button>
+    </main>
+  );
+}
+
+/** Shown before anything else, because a scan without this access asks about one folder after another. */
+export function Access({ onSkip }: { onSkip: () => void }) {
+  const [asked, setAsked] = useState(false);
+  const [byHand, setByHand] = useState(true);
+  useEffect(() => void invoke<boolean>("must_add_by_hand").then(setByHand), []);
+  const run = (command: string) => invoke(command).catch((e) => toast(String(e)));
+  return (
+    <main className="access">
+      <Icon name="shield" />
+      <h1>Allow Full Disk Access</h1>
+      <p>
+        Allow it once and macOS won't ask about Desktop, Documents, Downloads and other folders one by one.
+        Apple shows strong warnings for every app that reads the whole disk.
+      </p>
+      <ol>
+        <li>
+          Click Open settings, then <strong>Full Disk Access</strong> if you see the whole Privacy &amp;
+          Security page.
+        </li>
+        {byHand ? (
+          <>
+            <li>
+              Click <strong>+</strong> and pick AucepsDisk in Applications.
+            </li>
+            <li>
+              Choose <strong>Bypass System Protections</strong>. "Choose Folders" gives only part of the
+              access.
+            </li>
+            <li>
+              Click OK for each kind of data, then <strong>Turn On Full Disk Access</strong> and enter your
+              password.
+            </li>
+          </>
+        ) : (
+          <li>Switch on AucepsDisk and confirm with your password or Touch ID.</li>
+        )}
+        <li>If macOS offers to quit and reopen AucepsDisk, accept.</li>
+      </ol>
+      <div className="more">
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            setAsked(true);
+            void run("open_access_settings");
+          }}
+        >
+          Open settings
+        </button>
+        {asked && (
+          <button type="button" onClick={() => run("reopen")}>
+            I turned it on, reopen
+          </button>
+        )}
+      </div>
+      <button type="button" className="quiet" onClick={onSkip}>
+        Continue without it. macOS will ask folder by folder
       </button>
     </main>
   );

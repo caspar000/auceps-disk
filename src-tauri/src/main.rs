@@ -1,9 +1,11 @@
 mod quick_look;
 
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
 
-use auceps_core::{agent, service::Service};
+use auceps_core::agent;
+use auceps_core::service::{Service, has_full_disk_access};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
 
@@ -31,13 +33,58 @@ fn reveal(path: &str) -> Result<(), String> {
     })
 }
 
+/// macOS has no prompt for Full Disk Access. Before 27.3 it adds an app to the list in
+/// System Settings once the app tries to read something that only this access unlocks.
+fn ask_for_listing(home: &str) {
+    for folder in [
+        "Safari",
+        "Mail",
+        "Messages",
+        "Application Support/com.apple.TCC",
+    ] {
+        let _ = std::fs::read_dir(format!("{home}/Library/{folder}"));
+    }
+    let _ = std::fs::File::open(format!("{home}/Library/Safari/Bookmarks.plist"));
+}
+
 #[tauri::command(async)]
-fn open_privacy_settings() -> Result<(), String> {
+fn open_access_settings() -> Result<(), String> {
     Command::new("/usr/bin/open")
-        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+        .arg("x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles")
         .status()
         .map(|_| ())
         .map_err(|e| e.to_string())
+}
+
+fn bundle() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let app = exe.ancestors().nth(3)?;
+    (app.extension()? == "app").then(|| app.to_path_buf())
+}
+
+/// Since macOS 27.3 the user has to add the app to the list and confirm more steps.
+#[tauri::command(async)]
+fn must_add_by_hand() -> bool {
+    let out = Command::new("/usr/bin/sw_vers")
+        .arg("-productVersion")
+        .output();
+    let text = out.map_or(String::new(), |o| {
+        String::from_utf8_lossy(&o.stdout).into_owned()
+    });
+    let mut parts = text.trim().split('.').map(|n| n.parse().unwrap_or(0));
+    (parts.next().unwrap_or(0), parts.next().unwrap_or(0)) >= (27, 3)
+}
+
+/// New access can need a new process.
+#[tauri::command(async)]
+fn reopen(app: AppHandle) -> Result<(), String> {
+    Command::new("/usr/bin/open")
+        .arg("-n")
+        .arg(bundle().ok_or("Not running from an app")?)
+        .status()
+        .map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]
@@ -78,6 +125,9 @@ fn main() {
         .setup(|app| {
             let home = std::env::var("HOME")?;
             let data = std::path::Path::new(&home).join("Library/Application Support/AucepsDisk");
+            if !has_full_disk_access() {
+                ask_for_listing(&home);
+            }
             let handle = app.handle().clone();
             let service = Service::new(&home, &data, move || {
                 let _ = handle.emit("changed", ());
@@ -98,7 +148,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             call,
             reveal,
-            open_privacy_settings,
+            open_access_settings,
+            must_add_by_hand,
+            reopen,
             quick_look,
             drag_out,
             helper_path

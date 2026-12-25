@@ -33,7 +33,13 @@ cp -R target/release/bundle/macos/AucepsDisk.app /Applications/
 
 To sign the app, set `APPLE_SIGNING_IDENTITY` to a certificate from `security find-identity -v -p codesigning` before you build. macOS then remembers the access you grant when you install a new build.
 
-Open the app, then switch it on in System Settings > Privacy & Security > Full Disk Access and reopen it. Without that, macOS hides many folders from the scan.
+The app asks for Full Disk Access when you first open it and shows the steps. macOS has no pop-up for this access, so you turn it on once in System Settings > Privacy & Security > Full Disk Access. On macOS 27.3 and later:
+
+1. Click **+** and pick AucepsDisk in Applications.
+2. Choose **Bypass System Protections**. "Choose Folders" gives only part of the access.
+3. Click OK for each kind of data, then **Turn On Full Disk Access**.
+
+Without it, macOS asks about one folder after another and hides some of them from the scan.
 
 ## Connect an agent
 

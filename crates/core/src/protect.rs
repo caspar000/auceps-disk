@@ -134,6 +134,8 @@ const PRIVATE_SUFFIXES: &[(&str, &str)] = &[
     (".tvlibrary", "TV library"),
     (".keychain-db", "Passwords and keys"),
 ];
+/// Worth a warning when they are anywhere inside a folder.
+const KEY_FOLDERS: &[(&str, &str)] = &[(".gnupg", "Encryption keys"), (".ssh", "SSH keys")];
 
 pub struct Protection {
     home: String,
@@ -213,6 +215,16 @@ impl Protection {
                 return Guard::Protected(why.to_string());
             }
         }
+        // Copies elsewhere, such as an old home folder on a backup drive. Projects have
+        // their own .claude and .codex folders, so those count only in the home folder.
+        let slashed = format!("{p}/");
+        if let Some((_, why)) = PRIVATE_IN_HOME
+            .iter()
+            .filter(|(f, _)| !matches!(*f, ".claude" | ".codex"))
+            .find(|(f, _)| slashed.contains(&format!("/{f}/")))
+        {
+            return Guard::Protected(format!("{why}, in a copy outside your home folder"));
+        }
         Guard::Open
     }
 
@@ -225,10 +237,15 @@ impl Protection {
         let mut found = None;
         tree.walk(node, |i| {
             if found.is_none() {
-                let name = tree.name(i);
+                let name = tree.name(i).to_lowercase();
                 found = PRIVATE_SUFFIXES
                     .iter()
-                    .find(|(s, _)| name.len() > s.len() && name.to_lowercase().ends_with(s));
+                    .find(|(s, _)| name.len() > s.len() && name.ends_with(s))
+                    .or_else(|| {
+                        KEY_FOLDERS
+                            .iter()
+                            .find(|(k, _)| name == *k && tree.node(i).is_dir())
+                    });
             }
             found.is_none()
         });
@@ -311,6 +328,8 @@ mod tests {
             "/Users/me/Library/Messages/chat.db",
             "/Volumes/T7/Old.photoslibrary/originals",
             "/Users/other/Documents/x",
+            "/Volumes/T7/Backup/me/.ssh/id_rsa",
+            "/Volumes/T7/Backup/me/Library/Messages",
         ] {
             assert!(
                 matches!(guard(p), Guard::Protected(_)),
@@ -331,6 +350,7 @@ mod tests {
             "/opt/homebrew/lib/python3.11",
             "/Volumes/T7/Games",
             "/Users/me/Library/Mailbox Tool",
+            "/Users/me/Code/app/.claude/worktrees/a",
         ] {
             assert_eq!(guard(p), Guard::Open, "{p}");
         }

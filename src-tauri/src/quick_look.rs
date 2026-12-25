@@ -44,13 +44,17 @@ pub fn toggle(path: &str) {
         panel.orderOut(None);
         return;
     }
+    if !path.starts_with('/') {
+        return;
+    }
     let url = NSURL::fileURLWithPath(&NSString::from_str(path));
     let source = Source::alloc().set_ivars(url);
     let source: Retained<Source> = unsafe { msg_send![super(source), init] };
-    panel.makeKeyAndOrderFront(None);
+    // An empty panel refuses to open, so it needs its source first.
     unsafe {
         panel.setDataSource(Some(ProtocolObject::from_ref(&*source)));
         panel.reloadData();
     }
+    panel.makeKeyAndOrderFront(None);
     SOURCE.with(|s| *s.borrow_mut() = Some(source));
 }

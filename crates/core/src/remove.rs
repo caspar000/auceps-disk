@@ -259,6 +259,40 @@ mod tests {
         item
     }
 
+    /// The real script minus the password request.
+    #[test]
+    fn the_admin_script_deletes_exactly_the_given_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let names = [
+            "a b",
+            "$(touch hacked)",
+            "it's \"quoted\"; rm x",
+            "*",
+            "-rf",
+            "\u{e9}\\n",
+        ];
+        for n in names.iter().chain(&["stays"]) {
+            fs::create_dir(dir.path().join(n)).unwrap();
+        }
+        let script = ADMIN_SCRIPT.replace(" with administrator privileges", "");
+        assert_ne!(script, ADMIN_SCRIPT);
+        let out = Command::new("/usr/bin/osascript")
+            .args(["-e", &script, "--"])
+            .args(names.iter().map(|n| dir.path().join(n)))
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let left: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["stays"]);
+    }
+
     #[test]
     fn deletes_a_folder_but_not_what_its_links_point_to() {
         let t = tempfile::tempdir().unwrap();

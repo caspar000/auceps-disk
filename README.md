@@ -21,7 +21,15 @@ It needs macOS 14 or later on Apple silicon.
 - It deletes only the items you saw in the confirmation window, even if an agent adds more meanwhile.
 - Items that need an admin password go through the macOS password prompt, which asks again for each batch.
 
-## Build and install
+## Download
+
+1. Download the disk image from the [latest release](https://github.com/caspar000/auceps-disk/releases/latest), open it and drag AucepsDisk into Applications.
+2. Open AucepsDisk. macOS refuses the first time, because Apple hasn't checked the app. Click Done.
+3. Go to System Settings > Privacy & Security, scroll down and click **Open Anyway** next to AucepsDisk.
+
+The app then shows how to turn on [Full Disk Access](#full-disk-access). You have to do both again after you install a newer release, because macOS sees each download as a new app.
+
+## Build it yourself
 
 You need [Rust](https://rustup.rs), [bun](https://bun.sh) and the Xcode command line tools.
 
@@ -32,6 +40,10 @@ cp -R target/release/bundle/macos/AucepsDisk.app /Applications/
 ```
 
 To sign the app, set `APPLE_SIGNING_IDENTITY` to a certificate from `security find-identity -v -p codesigning` before you build. macOS then remembers the access you grant when you install a new build.
+
+To make the disk image for a release, run `sh scripts/release.sh`. It leaves out your certificate and the paths on your Mac.
+
+## Full Disk Access
 
 The app asks for Full Disk Access when you first open it and shows the steps. macOS has no pop-up for this access, so you turn it on once in System Settings > Privacy & Security > Full Disk Access. On macOS 27.3 and later:
 
